@@ -27,6 +27,7 @@ enum SelfTest {
         registerPhase2()
         registerPhase3()
         registerPhase4()
+        registerUpdates()
         for extra in extraSuites { extra() }
 
         var failed = 0

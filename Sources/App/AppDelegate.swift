@@ -21,6 +21,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         LoginItem.refreshPath()
         DragMonitor.shared.start()
+        Updater.shared.changed = { [weak self] in self?.showUpdateBadge() }
+        Updater.shared.start()
         Log.write("start \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") ?? "")")
         DebugShow.run(self)
     }
@@ -28,6 +30,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// The menu is built when opened, so "recent results" is always current.
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
+        if let release = Updater.shared.release {
+            add(menu, T("✨ تحديث جديد \(release.version)…", "✨ New update \(release.version)…"), #selector(showUpdate), "")
+            menu.addItem(.separator())
+        }
         add(menu, T("Float جديد", "New Float"), #selector(newFloat), "n")
         if !JobCenter.recent.isEmpty {
             let sub = NSMenu()
@@ -52,6 +58,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let i = NSMenuItem(title: title, action: sel, keyEquivalent: key)
         i.target = self
         m.addItem(i)
+    }
+
+    private func showUpdateBadge() {
+        statusItem.length = NSStatusItem.variableLength
+        statusItem.button?.title = Updater.shared.release == nil ? "" : " ●"
+        statusItem.button?.imagePosition = .imageLeading
+    }
+
+    @objc func showUpdate() {
+        Updater.shared.requestedTab = Updater.tab
+        showSettings()
     }
 
     @objc func newFloat() { FloatManager.shared.newFloat(with: []) }
@@ -116,6 +133,8 @@ enum DebugShow {
             case "toast": Toast.shared.done(T("مقاسات سوشيال", "Social sizes"), files: files, note: "1.2 MB → 310 KB")
             case "options": if let t = Registry.tool(parts[1]) { OptionsWindow.show(t, files) { _ in } }
             case "settings": app.showSettings()
+            case "update": app.showUpdate(); Updater.shared.check(manual: true)
+                if parts.count > 1 { DispatchQueue.main.asyncAfter(deadline: .now() + 6) { Updater.shared.install() } }
             case "organize": if let f = files.first { try? PDFOrganizer.show(f) }
             case "editor":
                 let mode: ImageEditor.Mode = parts.count > 1 && parts[1] == "crop" ? .crop : parts.count > 1 && parts[1] == "draw" ? .annotate : .redact

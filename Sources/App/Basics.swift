@@ -72,7 +72,8 @@ enum LoginItem {
 
     /// Keep the saved path right if the app was moved.
     static func refreshPath() {
-        guard isEnabled,
+        // A copy running from a temporary folder must not become the login item.
+        guard isEnabled, !["/private/", "/var/folders/", "/tmp/"].contains(where: Bundle.main.bundlePath.hasPrefix),
               let dict = NSDictionary(contentsOf: plistURL),
               let args = dict["ProgramArguments"] as? [String],
               args.last != Bundle.main.bundlePath else { return }

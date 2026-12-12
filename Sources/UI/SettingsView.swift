@@ -3,6 +3,7 @@ import AppKit
 
 struct SettingsView: View {
     @ObservedObject var s = Settings.shared
+    @ObservedObject var updater = Updater.shared
     @State private var login = LoginItem.isEnabled
     @State private var tab = Int(ProcessInfo.processInfo.environment["DRAG_TAB"] ?? "0") ?? 0
 
@@ -14,6 +15,7 @@ struct SettingsView: View {
                 Text(T("التسمية والحفظ", "Naming")).tag(2)
                 Text(T("الوصفات", "Recipes")).tag(3)
                 Text(T("الأدوات", "Tools")).tag(4)
+                Text(T("التحديثات", "Updates") + (updater.release == nil ? "" : " ●")).tag(Updater.tab)
             }
             .pickerStyle(.segmented).labelsHidden().padding(20)
 
@@ -23,6 +25,7 @@ struct SettingsView: View {
                 case 1: wheels
                 case 2: naming
                 case 3: RecipesView()
+                case Updater.tab: updates
                 default: toolsInfo
                 }
             }
@@ -32,6 +35,37 @@ struct SettingsView: View {
         }
         .frame(width: 640, height: 560)
         .font(.system(size: 14))
+        .onReceive(updater.$requestedTab) { wanted in
+            guard let wanted else { return }
+            tab = wanted
+            DispatchQueue.main.async { updater.requestedTab = nil }
+        }
+    }
+
+    private var updates: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            if let release = updater.release {
+                Text(T("✨ في تحديث جديد \(release.version)", "✨ Update \(release.version) is ready")).font(.system(size: 22, weight: .bold))
+                if !release.notes.isEmpty {
+                    ScrollView { Text(release.notes).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled) }
+                        .frame(maxHeight: 200).padding(12)
+                        .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.05)))
+                }
+                Button(updater.state == .installing ? T("عم ينزل…", "Downloading…") : T("نزّل وثبّت", "Download and install")) { updater.install() }
+                    .controlSize(.large).buttonStyle(.borderedProminent).tint(Theme.accent)
+                    .disabled(updater.state == .installing)
+                Text(T("Drag بيسكر وبيفتح لحاله على النسخة الجديدة. إعداداتك بتضل.", "Drag restarts on the new version. Your settings stay."))
+                    .font(.system(size: 12)).foregroundStyle(.secondary)
+            } else {
+                Text(updater.state == .upToDate ? T("معك آخر نسخة ✓", "You have the latest version ✓") : T("نسختك \(Updater.current)", "Your version \(Updater.current)"))
+                    .font(.system(size: 18, weight: .semibold))
+            }
+            if case .failed(let message) = updater.state { Text(message).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
+            Divider()
+            Button(updater.state == .checking ? T("عم يفحص…", "Checking…") : T("افحص هلأ", "Check now")) { updater.check(manual: true) }
+                .disabled(updater.state == .checking || updater.state == .installing)
+            Toggle(T("افحص التحديثات لحالك", "Check automatically"), isOn: bind(\.autoUpdate)).toggleStyle(.switch)
+        }
     }
 
     private var general: some View {
@@ -152,6 +186,8 @@ struct WelcomeView: View {
             step("⌃", T("Ctrl = إجراءات", "Ctrl = Actions"), T("Float، نسخ المسار، AirDrop…", "Float, copy path, AirDrop…"))
             Text(T("بعدين حط الملف على الدائرة اللي بدك ياها وفلّت.", "Then drop the file on the option you want."))
                 .font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.accent)
+            Text(T("لما ينزل تحديث، بتطلع نقطة ● جنب أيقونة Drag فوق.", "When an update arrives, a ● shows next to the Drag icon."))
+                .font(.system(size: 14)).foregroundStyle(Theme.muted)
             HStack {
                 Spacer()
                 Button(T("يلا", "Let's go"), action: done)

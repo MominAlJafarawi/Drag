@@ -25,6 +25,8 @@ final class Settings: ObservableObject {
     var defaultEntity: String { get { value("defaultEntity", "") } set { set("defaultEntity", newValue) } }
     /// "beside" = next to the original, "desktop" = on the Desktop
     var outputPlace: String { get { value("outputPlace", "beside") } set { set("outputPlace", newValue) } }
+    var autoUpdate: Bool { get { value("autoUpdate", true) } set { set("autoUpdate", newValue) } }
+    var notifiedVersion: String { get { value("notifiedVersion", "") } set { set("notifiedVersion", newValue) } }
     var terminalApp: String { get { value("terminalApp", "Terminal") } set { set("terminalApp", newValue) } }
 
     func modifiers(for wheel: Wheel) -> NSEvent.ModifierFlags {
